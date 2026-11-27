@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: rag-demo
+  datasource:
+    url: jdbc:postgresql://localhost:5432/ragdemo
+    username: postgres
+    password: postgres
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+  ai:
+    openai:
+      api-key: ${DEEPSEEK_API_KEY}
+      base-url: https://api.deepseek.com
+      chat:
+        model: deepseek-chat
+      embedding:
+        enabled: false
+server:
+  port: 18080
