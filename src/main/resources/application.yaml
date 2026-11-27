@@ -11,12 +11,19 @@ spring:
       ddl-auto: update
     show-sql: true
   ai:
+    ollama:
+      base-url: http://localhost:11434
+      embedding:
+        options:
+          model: qwen3-embedding:8b
+          # 可选：让模型常驻显存，避免每次请求重新加载
+          keep-alive: 30m
     openai:
       api-key: ${DEEPSEEK_API_KEY}
       base-url: https://api.deepseek.com
       chat:
         model: deepseek-chat
-      embedding:
-        enabled: false
+    model:
+      embedding: ollama
 server:
   port: 18080
