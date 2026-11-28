@@ -3,6 +3,9 @@ package com.haiming.rag_demo.exception;
 import com.haiming.rag_demo.api.ErrorResponse;
 import com.haiming.rag_demo.service.LlmResilienceService;
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -15,8 +18,16 @@ import java.time.Instant;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+    private final boolean includeInternalErrorMessage;
+
+    public GlobalExceptionHandler(@Value("${app.error.include-internal-message:false}") boolean includeInternalErrorMessage) {
+        this.includeInternalErrorMessage = includeInternalErrorMessage;
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleNotFound(IllegalArgumentException ex, HttpServletRequest request) {
+        log.warn("not found path={} message={}", request.getRequestURI(), ex.getMessage());
         return build(HttpStatus.NOT_FOUND, "not_found", ex.getMessage(), request);
     }
 
@@ -25,6 +36,7 @@ public class GlobalExceptionHandler {
             MissingServletRequestParameterException.class
     })
     public ResponseEntity<ErrorResponse> handleBadRequest(Exception ex, HttpServletRequest request) {
+        log.warn("bad request path={} message={}", request.getRequestURI(), ex.getMessage());
         return build(HttpStatus.BAD_REQUEST, "bad_request", ex.getMessage(), request);
     }
 
@@ -33,12 +45,17 @@ public class GlobalExceptionHandler {
             LlmResilienceService.LlmTemporarilyUnavailableException ex,
             HttpServletRequest request
     ) {
+        log.warn("llm unavailable path={} message={}", request.getRequestURI(), ex.getMessage());
         return build(HttpStatus.SERVICE_UNAVAILABLE, "llm_unavailable", ex.getMessage(), request);
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleUnexpected(Exception ex, HttpServletRequest request) {
-        return build(HttpStatus.INTERNAL_SERVER_ERROR, "internal_error", "Unexpected server error", request);
+        log.error("unexpected server error path={}", request.getRequestURI(), ex);
+        String message = includeInternalErrorMessage && ex.getMessage() != null
+                ? ex.getMessage()
+                : "Unexpected server error";
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, "internal_error", message, request);
     }
 
     private ResponseEntity<ErrorResponse> build(

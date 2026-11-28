@@ -80,10 +80,23 @@
 
 - 当前 embedding 维度为 4096，pgvector ANN 索引（HNSW/IVFFLAT）在该维度下不可用（上限 2000 维）。
 - 应用启动时会自动确保以下索引存在：
+  - `vector_store_content_tsv_idx`（BM25/FTS 检索）
   - `vector_store_status_idx`
   - `vector_store_source_idx`
 - 当 embedding 维度 ≤ 2000 时，应用会自动创建 `vector_store_embedding_ivfflat_idx`。
 - 可通过 `RAG_VECTOR_INDEX_AUTO_CREATE=false` 关闭应用启动时的自动建索引流程。
+
+## 混合检索（BM25 + Vector）
+
+- `/rag/ask` 默认启用 Hybrid 检索：向量召回 + PostgreSQL FTS(BM25 风格) 召回，再使用 RRF 融合排序。
+- 可配置：
+  - `RAG_RETRIEVAL_MODE=hybrid|vector`
+  - `RAG_BM25_TOP_N`
+  - `RAG_VECTOR_TOP_N`
+  - `RAG_RRF_K`
+  - `RAG_BM25_WEIGHT`
+  - `RAG_VECTOR_WEIGHT`
+  - `RAG_TS_CONFIG`（默认 `simple`）
 
 ## LLM 弹性策略
 

@@ -52,6 +52,14 @@ app:
     requests-per-minute: ${RAG_RATE_LIMIT_PER_MINUTE:120}
   vector-index:
     auto-create: ${RAG_VECTOR_INDEX_AUTO_CREATE:true}
+  retrieval:
+    mode: ${RAG_RETRIEVAL_MODE:hybrid}
+    bm25-top-n: ${RAG_BM25_TOP_N:30}
+    vector-top-n: ${RAG_VECTOR_TOP_N:30}
+    rrf-k: ${RAG_RRF_K:60}
+    bm25-weight: ${RAG_BM25_WEIGHT:1.0}
+    vector-weight: ${RAG_VECTOR_WEIGHT:1.0}
+    ts-config: ${RAG_TS_CONFIG:simple}
   llm:
     timeout-ms: ${RAG_LLM_TIMEOUT_MS:12000}
     retry:
@@ -60,3 +68,5 @@ app:
     circuit:
       failure-threshold: ${RAG_LLM_CIRCUIT_FAILURE_THRESHOLD:4}
       open-ms: ${RAG_LLM_CIRCUIT_OPEN_MS:20000}
+  error:
+    include-internal-message: ${RAG_INCLUDE_INTERNAL_ERROR_MESSAGE:false}

@@ -4,12 +4,11 @@ package com.haiming.rag_demo.controller;
 
 import com.haiming.rag_demo.api.ApiResponse;
 import com.haiming.rag_demo.api.RagAnswerResponse;
+import com.haiming.rag_demo.service.HybridRetrievalService;
 import com.haiming.rag_demo.service.LlmResilienceService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.document.Document;
-import org.springframework.ai.vectorstore.SearchRequest;
-import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -23,11 +22,11 @@ public class RagController {
     private static final Logger log = LoggerFactory.getLogger(RagController.class);
     private static final int MAX_RETRY_TOP_K = 30;
 
-    private final VectorStore vectorStore;
+    private final HybridRetrievalService hybridRetrievalService;
     private final LlmResilienceService llmResilienceService;
 
-    public RagController(VectorStore vectorStore, LlmResilienceService llmResilienceService) {
-        this.vectorStore = vectorStore;
+    public RagController(HybridRetrievalService hybridRetrievalService, LlmResilienceService llmResilienceService) {
+        this.hybridRetrievalService = hybridRetrievalService;
         this.llmResilienceService = llmResilienceService;
     }
 
@@ -55,19 +54,13 @@ public class RagController {
     }
 
     private RetrievalResult retrieveAndAnswer(String question, double threshold, int topK) {
-        SearchRequest request = SearchRequest.builder()
-                .query(question)
-                .topK(topK)
-                .similarityThreshold(threshold)
-                .filterExpression("status == 'active'")
-                .build();
-
-        List<Document> docs = vectorStore.similaritySearch(request);
+        HybridRetrievalService.RetrievalBundle bundle = hybridRetrievalService.retrieve(question, threshold, topK);
+        List<Document> docs = bundle.documents();
         Object top1Mark = docs.isEmpty() ? null : extractTop1Mark(docs.get(0));
         boolean llmRequested = !docs.isEmpty();
         log.info(
-                "rag.ask observed question=\"{}\" requestedChunks={} retrievedChunks={} top1Mark={} llmRequested={}",
-                question, topK, docs.size(), top1Mark, llmRequested
+                "rag.ask observed question=\"{}\" mode={} requestedChunks={} retrievedChunks={} vectorCandidates={} bm25Candidates={} fusedCandidates={} top1Mark={} llmRequested={}",
+                question, bundle.mode(), topK, docs.size(), bundle.vectorCandidates(), bundle.bm25Candidates(), bundle.fusedCandidates(), top1Mark, llmRequested
         );
         if (!llmRequested) {
             return new RetrievalResult(false, "");
