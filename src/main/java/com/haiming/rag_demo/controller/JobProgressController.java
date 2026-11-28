@@ -1,13 +1,13 @@
-package com.haiming.rag_demo;
+package com.haiming.rag_demo.controller;
 
-import org.springframework.http.HttpStatus;
+import com.haiming.rag_demo.api.ApiResponse;
+import com.haiming.rag_demo.api.BatchExecutionProgressResponse;
+import com.haiming.rag_demo.service.UploadBatchService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
-import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 @RestController
@@ -21,13 +21,7 @@ public class JobProgressController {
     }
 
     @GetMapping("/progress")
-    public CompletableFuture<Map<String, Object>> progress(@RequestParam long executionId) {
-        return CompletableFuture.supplyAsync(() -> {
-            try {
-                return uploadBatchService.progress(executionId);
-            } catch (IllegalArgumentException ex) {
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
-            }
-        });
+    public CompletableFuture<ApiResponse<BatchExecutionProgressResponse>> progress(@RequestParam long executionId) {
+        return CompletableFuture.supplyAsync(() -> ApiResponse.of(uploadBatchService.progress(executionId)));
     }
 }

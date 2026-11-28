@@ -1,4 +1,4 @@
-package com.haiming.rag_demo;
+package com.haiming.rag_demo.config;
 
 
 import org.springframework.ai.chat.client.ChatClient;

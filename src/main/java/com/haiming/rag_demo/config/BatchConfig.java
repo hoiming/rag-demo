@@ -1,5 +1,6 @@
-package com.haiming.rag_demo;
+package com.haiming.rag_demo.config;
 
+import com.haiming.rag_demo.batch.PdfIngestTasklet;
 import org.springframework.batch.core.configuration.annotation.EnableBatchProcessing;
 import org.springframework.batch.core.configuration.JobRegistry;
 import org.springframework.batch.core.configuration.support.MapJobRegistry;

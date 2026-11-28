@@ -1,10 +1,12 @@
-package com.haiming.rag_demo;
+package com.haiming.rag_demo.controller;
 
 
 
+import com.haiming.rag_demo.api.ApiResponse;
+import com.haiming.rag_demo.api.RagAnswerResponse;
+import com.haiming.rag_demo.service.LlmResilienceService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
@@ -22,25 +24,25 @@ public class RagController {
     private static final int MAX_RETRY_TOP_K = 30;
 
     private final VectorStore vectorStore;
-    private final ChatClient chatClient;
+    private final LlmResilienceService llmResilienceService;
 
-    public RagController(VectorStore vectorStore, ChatClient.Builder builder) {
+    public RagController(VectorStore vectorStore, LlmResilienceService llmResilienceService) {
         this.vectorStore = vectorStore;
-        this.chatClient = builder.build();
+        this.llmResilienceService = llmResilienceService;
     }
 
     @GetMapping("/ask")
-    public String ask(@RequestParam String question,
-                      @RequestParam(defaultValue = "0.2") double threshold,
-                      @RequestParam(defaultValue = "20") int topK) {
+    public ApiResponse<RagAnswerResponse> ask(@RequestParam String question,
+                                              @RequestParam(defaultValue = "0.2") double threshold,
+                                              @RequestParam(defaultValue = "20") int topK) {
 
         RetrievalResult firstPass = retrieveAndAnswer(question, threshold, topK);
         if (!firstPass.llmRequested) {
-            return "根据现有知识库无法回答该问题。";
+            return ApiResponse.of(new RagAnswerResponse("根据现有知识库无法回答该问题。"));
         }
 
         if (!looksTruncated(firstPass.answer)) {
-            return firstPass.answer;
+            return ApiResponse.of(new RagAnswerResponse(firstPass.answer));
         }
 
         int retryTopK = Math.max(topK, MAX_RETRY_TOP_K);
@@ -49,7 +51,7 @@ public class RagController {
                 "rag.ask retry question=\"{}\" retryTopK={} firstPassTruncated={} secondPassTruncated={}",
                 question, retryTopK, true, looksTruncated(retryPass.answer)
         );
-        return retryPass.answer;
+        return ApiResponse.of(new RagAnswerResponse(retryPass.answer));
     }
 
     private RetrievalResult retrieveAndAnswer(String question, double threshold, int topK) {
@@ -84,8 +86,13 @@ public class RagController {
 
                 问题：%s
                 """.formatted(context, question);
-        String answer = chatClient.prompt().user(prompt).call().content();
-        return new RetrievalResult(true, answer);
+        try {
+            String answer = llmResilienceService.callWithResilience(prompt);
+            return new RetrievalResult(true, answer);
+        } catch (LlmResilienceService.LlmTemporarilyUnavailableException ex) {
+            log.warn("rag.ask llm unavailable question=\"{}\" reason={}", question, ex.getMessage());
+            return new RetrievalResult(true, "当前模型服务繁忙，请稍后重试。");
+        }
     }
 
     private boolean looksTruncated(String answer) {
@@ -100,7 +107,7 @@ public class RagController {
     }
 
     private Object extractTop1Mark(Document doc) {
-        if (doc == null || doc.getMetadata() == null) {
+        if (doc == null) {
             return null;
         }
         Map<String, Object> metadata = doc.getMetadata();

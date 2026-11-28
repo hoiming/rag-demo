@@ -32,6 +32,8 @@ spring:
       pgvector:
         initialize-schema: true
         index-type: NONE
+        distance-type: COSINE_DISTANCE
+        dimensions: 4096
     openai:
       api-key: ${DEEPSEEK_API_KEY}
       base-url: https://api.deepseek.com
@@ -41,3 +43,20 @@ spring:
       embedding: ollama
 server:
   port: 18080
+
+app:
+  security:
+    username: ${RAG_API_USERNAME:rag_user}
+    password: ${RAG_API_PASSWORD:change-me}
+  rate-limit:
+    requests-per-minute: ${RAG_RATE_LIMIT_PER_MINUTE:120}
+  vector-index:
+    auto-create: ${RAG_VECTOR_INDEX_AUTO_CREATE:true}
+  llm:
+    timeout-ms: ${RAG_LLM_TIMEOUT_MS:12000}
+    retry:
+      max-attempts: ${RAG_LLM_RETRY_MAX_ATTEMPTS:2}
+      initial-backoff-ms: ${RAG_LLM_RETRY_INITIAL_BACKOFF_MS:300}
+    circuit:
+      failure-threshold: ${RAG_LLM_CIRCUIT_FAILURE_THRESHOLD:4}
+      open-ms: ${RAG_LLM_CIRCUIT_OPEN_MS:20000}

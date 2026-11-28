@@ -1,4 +1,4 @@
-package com.haiming.rag_demo;
+package com.haiming.rag_demo.controller;
 
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.beans.factory.annotation.Qualifier;

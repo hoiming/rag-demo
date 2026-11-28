@@ -52,3 +52,60 @@
 ### 运行评测
 ```bash
 ./mvnw test -Dtest=RetrievalEvaluationTest
+```
+
+### 评测门禁（CI）
+
+- `RetrievalEvaluationTest` 已加入阈值门禁断言（未达标直接失败）。
+- 可通过 JVM 参数设置门禁阈值：
+  - `-Drag.eval.minAnswerableHitRate=0.8`
+  - `-Drag.eval.minUnanswerablePassRate=0.0`
+- 示例：
+```bash
+./mvnw test -Dtest=RetrievalEvaluationTest \
+  -Drag.eval.minAnswerableHitRate=0.9 \
+  -Drag.eval.minUnanswerablePassRate=0.5
+```
+
+## 安全与限流
+
+- 所有 API 端点默认启用 HTTP Basic 认证。
+- 用户名/密码通过环境变量配置：
+  - `RAG_API_USERNAME`（默认：`rag_user`）
+  - `RAG_API_PASSWORD`（默认：`change-me`）
+- 每个客户端（按 IP）每个端点启用固定窗口限流，默认每分钟 120 次：
+  - `RAG_RATE_LIMIT_PER_MINUTE`
+
+## 向量检索性能
+
+- 当前 embedding 维度为 4096，pgvector ANN 索引（HNSW/IVFFLAT）在该维度下不可用（上限 2000 维）。
+- 应用启动时会自动确保以下索引存在：
+  - `vector_store_status_idx`
+  - `vector_store_source_idx`
+- 当 embedding 维度 ≤ 2000 时，应用会自动创建 `vector_store_embedding_ivfflat_idx`。
+- 可通过 `RAG_VECTOR_INDEX_AUTO_CREATE=false` 关闭应用启动时的自动建索引流程。
+
+## LLM 弹性策略
+
+- LLM 调用统一启用：超时 + 重试 + 熔断。
+- 默认策略：
+  - 超时：`RAG_LLM_TIMEOUT_MS=12000`
+  - 重试次数：`RAG_LLM_RETRY_MAX_ATTEMPTS=2`
+  - 重试退避：`RAG_LLM_RETRY_INITIAL_BACKOFF_MS=300`
+  - 熔断阈值：`RAG_LLM_CIRCUIT_FAILURE_THRESHOLD=4`
+  - 熔断打开时长：`RAG_LLM_CIRCUIT_OPEN_MS=20000`
+- 当 LLM 不可用时，`/chat` 和 `/rag/ask` 会返回降级提示：`当前模型服务繁忙，请稍后重试。`
+
+## API 契约与错误格式
+
+- 所有成功响应采用统一包装：`{ "data": ... }`
+- 统一错误响应格式：
+  - `code`
+  - `message`
+  - `timestamp`
+  - `path`
+- 典型错误码：
+  - `bad_request`（400）
+  - `not_found`（404）
+  - `llm_unavailable`（503）
+  - `internal_error`（500）

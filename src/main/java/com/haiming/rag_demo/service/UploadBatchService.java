@@ -1,5 +1,7 @@
-package com.haiming.rag_demo;
+package com.haiming.rag_demo.service;
 
+import com.haiming.rag_demo.api.BatchExecutionProgressResponse;
+import com.haiming.rag_demo.api.BatchExecutionStatusResponse;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.JobExecution;
@@ -12,8 +14,6 @@ import org.springframework.stereotype.Service;
 
 import java.nio.file.Path;
 import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 @Service
 public class UploadBatchService {
@@ -44,27 +44,29 @@ public class UploadBatchService {
         return execution.getId();
     }
 
-    public Map<String, Object> status(long executionId) {
+    public BatchExecutionStatusResponse status(long executionId) {
         JobExecution execution = jobRepository.getJobExecution(executionId);
         if (execution == null) {
             throw new IllegalArgumentException("JobExecution not found: " + executionId);
         }
 
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("executionId", execution.getId());
-        result.put("jobName", execution.getJobInstance().getJobName());
-        result.put("status", execution.getStatus().name());
-        result.put("exitCode", execution.getExitStatus().getExitCode());
-        result.put("submittedAt", toIso(execution.getCreateTime()));
-        result.put("startedAt", toIso(execution.getStartTime()));
-        result.put("endedAt", toIso(execution.getEndTime()));
+        Integer ingestedChunks = null;
         if (execution.getStatus() == BatchStatus.COMPLETED) {
-            result.put("ingestedChunks", execution.getExecutionContext().getInt("ingestedChunks", 0));
+            ingestedChunks = execution.getExecutionContext().getInt("ingestedChunks", 0);
         }
-        return result;
+        return new BatchExecutionStatusResponse(
+                execution.getId(),
+                execution.getJobInstance().getJobName(),
+                execution.getStatus().name(),
+                execution.getExitStatus().getExitCode(),
+                toIso(execution.getCreateTime()),
+                toIso(execution.getStartTime()),
+                toIso(execution.getEndTime()),
+                ingestedChunks
+        );
     }
 
-    public Map<String, Object> progress(long executionId) {
+    public BatchExecutionProgressResponse progress(long executionId) {
         JobExecution execution = jobRepository.getJobExecution(executionId);
         if (execution == null) {
             throw new IllegalArgumentException("JobExecution not found: " + executionId);
@@ -89,18 +91,18 @@ public class UploadBatchService {
             progressPercent = 0;
         }
 
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("executionId", execution.getId());
-        result.put("jobName", execution.getJobInstance().getJobName());
-        result.put("status", execution.getStatus().name());
-        result.put("progressPercent", progressPercent);
-        result.put("processedPages", processedPages);
-        result.put("totalPages", totalPages);
-        result.put("ingestedChunks", ingestedChunks);
-        result.put("submittedAt", toIso(execution.getCreateTime()));
-        result.put("startedAt", toIso(execution.getStartTime()));
-        result.put("endedAt", toIso(execution.getEndTime()));
-        return result;
+        return new BatchExecutionProgressResponse(
+                execution.getId(),
+                execution.getJobInstance().getJobName(),
+                execution.getStatus().name(),
+                progressPercent,
+                processedPages,
+                totalPages,
+                ingestedChunks,
+                toIso(execution.getCreateTime()),
+                toIso(execution.getStartTime()),
+                toIso(execution.getEndTime())
+        );
     }
 
     private static String toIso(LocalDateTime time) {

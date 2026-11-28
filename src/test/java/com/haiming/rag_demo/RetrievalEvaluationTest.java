@@ -13,6 +13,9 @@ import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 @SpringBootTest
 class RetrievalEvaluationTest {
 
@@ -21,8 +24,16 @@ class RetrievalEvaluationTest {
 
     @Test
     void evaluateRetrieval() throws Exception {
+        double minAnswerableHitRate = Double.parseDouble(
+                System.getProperty("rag.eval.minAnswerableHitRate", "0.80")
+        );
+        double minUnanswerablePassRate = Double.parseDouble(
+                System.getProperty("rag.eval.minUnanswerablePassRate", "0.00")
+        );
+
         ObjectMapper mapper = new ObjectMapper();
         InputStream is = getClass().getClassLoader().getResourceAsStream("golden-dataset.json");
+        assertNotNull(is, "golden-dataset.json is required");
         List<Map<String, Object>> dataset = mapper.readValue(is, new TypeReference<>() {});
 
         int answerableTotal = 0, answerableHit = 0;
@@ -59,5 +70,17 @@ class RetrievalEvaluationTest {
         System.out.printf("%n=== 检索评估结果 ===%n");
         System.out.printf("有答案问题命中率: %d/%d%n", answerableHit, answerableTotal);
         System.out.printf("无答案问题兜底率: %d/%d%n", unanswerablePass, unanswerableTotal);
+
+        double answerableHitRate = answerableTotal == 0 ? 1.0 : (double) answerableHit / answerableTotal;
+        double unanswerablePassRate = unanswerableTotal == 0 ? 1.0 : (double) unanswerablePass / unanswerableTotal;
+
+        assertTrue(
+                answerableHitRate >= minAnswerableHitRate,
+                "Answerable hit-rate gate failed: actual=%.3f, expected>=%.3f".formatted(answerableHitRate, minAnswerableHitRate)
+        );
+        assertTrue(
+                unanswerablePassRate >= minUnanswerablePassRate,
+                "Unanswerable fallback-rate gate failed: actual=%.3f, expected>=%.3f".formatted(unanswerablePassRate, minUnanswerablePassRate)
+        );
     }
 }

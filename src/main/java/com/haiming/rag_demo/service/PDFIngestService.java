@@ -1,4 +1,4 @@
-package com.haiming.rag_demo;
+package com.haiming.rag_demo.service;
 
 import org.springframework.ai.document.Document;
 import org.springframework.stereotype.Service;
@@ -13,7 +13,7 @@ public class PDFIngestService {
     private static final int CHUNK_SIZE = 800;
     private static final int OVERLAP = 150;
 
-    List<Document> splitIntoChunks(String text, String source, int version) {
+    public List<Document> splitIntoChunks(String text, String source, int version) {
         List<Document> chunks = new ArrayList<>();
         // 先按空行/段落切
         String[] paragraphs = text.split("\\n\\s*\\n");
