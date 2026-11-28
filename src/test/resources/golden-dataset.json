@@ -1,0 +1,42 @@
+[
+  {
+    "id": "q1",
+    "question": "最大池化层有什么用？",
+    "type": "answerable",
+    "expected_keywords": ["缩减模型", "节省计算", "过拟合", "观察窗口"],
+    "expected_source": "book",
+    "expected_version": 1
+  },
+  {
+    "id": "q2",
+    "question": "卷积层学习到的是什么？",
+    "type": "answerable",
+    "expected_keywords": ["局部模式", "猫的耳朵", "子序列"],
+    "expected_source": "book",
+    "expected_version": 1
+  },
+  {
+    "id": "q3",
+    "question": "今天广州天气怎么样？",
+    "type": "unanswerable",
+    "expected_keywords": [],
+    "expected_source": null,
+    "expected_version": null
+  },
+  {
+    "id": "q4",
+    "question": "这本书的作者是谁？",
+    "type": "unanswerable",
+    "expected_keywords": [],
+    "expected_source": null,
+    "expected_version": null
+  },
+  {
+    "id": "q5",
+    "question": "决策树的原理是什么？",
+    "type": "answerable",
+    "expected_keywords": ["树状结构", "顶端", "非线性", "曲线"],
+    "expected_source": "book",
+    "expected_version": 1
+  }
+]

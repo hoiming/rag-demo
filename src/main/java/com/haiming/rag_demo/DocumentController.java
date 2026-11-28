@@ -3,10 +3,13 @@ package com.haiming.rag_demo;
 
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
-import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -16,10 +19,10 @@ import java.util.UUID;
 public class DocumentController {
 
     private final VectorStore vectorStore;
-    private final PDFIngestService pdfIngestService;
-    public DocumentController(VectorStore vectorStore, PDFIngestService pdfIngestService) {
+    private final UploadBatchService uploadBatchService;
+    public DocumentController(VectorStore vectorStore, UploadBatchService uploadBatchService) {
         this.vectorStore = vectorStore;
-        this.pdfIngestService = pdfIngestService;
+        this.uploadBatchService = uploadBatchService;
     }
 
     @PostMapping("/add")
@@ -40,8 +43,19 @@ public class DocumentController {
     @PostMapping("/upload")
     public String upload(@RequestParam("file") MultipartFile file,
                          @RequestParam(defaultValue = "book") String source,
-                         @RequestParam(defaultValue = "1") int version) throws IOException {
-        int count = pdfIngestService.ingest(file, source, version);
-        return "已入库 " + count + " 个分块，source=" + source + ", version=" + version;
+                         @RequestParam(defaultValue = "1") int version) throws Exception {
+        Path tempFile = Files.createTempFile("rag-upload-", ".pdf");
+        file.transferTo(tempFile);
+        long executionId = uploadBatchService.launch(tempFile, source, version);
+        return "批处理任务已提交，executionId=" + executionId + ", source=" + source + ", version=" + version;
+    }
+
+    @GetMapping("/upload/status")
+    public Map<String, Object> uploadStatus(@RequestParam long executionId) {
+        try {
+            return uploadBatchService.status(executionId);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
+        }
     }
 }
