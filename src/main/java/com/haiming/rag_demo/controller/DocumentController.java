@@ -5,6 +5,7 @@ import com.haiming.rag_demo.api.AddDocumentResponse;
 import com.haiming.rag_demo.api.ApiResponse;
 import com.haiming.rag_demo.api.BatchExecutionStatusResponse;
 import com.haiming.rag_demo.api.UploadAcceptedResponse;
+import com.haiming.rag_demo.service.ChineseTokenizerService;
 import com.haiming.rag_demo.service.UploadBatchService;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.VectorStore;
@@ -22,9 +23,15 @@ import java.util.UUID;
 public class DocumentController {
 
     private final VectorStore vectorStore;
+    private final ChineseTokenizerService chineseTokenizerService;
     private final UploadBatchService uploadBatchService;
-    public DocumentController(VectorStore vectorStore, UploadBatchService uploadBatchService) {
+    public DocumentController(
+            VectorStore vectorStore,
+            ChineseTokenizerService chineseTokenizerService,
+            UploadBatchService uploadBatchService
+    ) {
         this.vectorStore = vectorStore;
+        this.chineseTokenizerService = chineseTokenizerService;
         this.uploadBatchService = uploadBatchService;
     }
 
@@ -37,7 +44,8 @@ public class DocumentController {
                 content,
                 Map.of("source", source,
                         "version", version,
-                        "status", "active")
+                        "status", "active",
+                        "lexical_content", chineseTokenizerService.tokenize(content))
         );
         vectorStore.add(List.of(doc));
         return ApiResponse.of(new AddDocumentResponse(doc.getId()));

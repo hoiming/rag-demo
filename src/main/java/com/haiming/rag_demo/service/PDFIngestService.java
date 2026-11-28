@@ -12,6 +12,11 @@ public class PDFIngestService {
 
     private static final int CHUNK_SIZE = 800;
     private static final int OVERLAP = 150;
+    private final ChineseTokenizerService chineseTokenizerService;
+
+    public PDFIngestService(ChineseTokenizerService chineseTokenizerService) {
+        this.chineseTokenizerService = chineseTokenizerService;
+    }
 
     public List<Document> splitIntoChunks(String text, String source, int version) {
         List<Document> chunks = new ArrayList<>();
@@ -36,13 +41,15 @@ public class PDFIngestService {
     }
 
     private Document buildDoc(String text, String source, int version, int index) {
+        String lexicalContent = chineseTokenizerService.tokenize(text);
         return Document.builder()
                 .text(text)
                 .metadata(Map.of(
                         "source", source,
                         "version", version,
                         "index", index,
-                        "status", "active"
+                        "status", "active",
+                        "lexical_content", lexicalContent
                 ))
                 .build();
     }

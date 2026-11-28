@@ -32,7 +32,9 @@ public class VectorIndexInitializer {
         List<String> statements;
         if (embeddingDimensions <= 2000) {
             statements = List.of(
-                    "ALTER TABLE vector_store ADD COLUMN IF NOT EXISTS content_tsv tsvector GENERATED ALWAYS AS (to_tsvector('simple', coalesce(content, ''))) STORED",
+                    "DROP INDEX IF EXISTS vector_store_content_tsv_idx",
+                    "ALTER TABLE vector_store DROP COLUMN IF EXISTS content_tsv",
+                    "ALTER TABLE vector_store ADD COLUMN content_tsv tsvector GENERATED ALWAYS AS (to_tsvector('simple', coalesce(metadata->>'lexical_content', content, ''))) STORED",
                     "CREATE INDEX IF NOT EXISTS vector_store_embedding_ivfflat_idx ON vector_store USING ivfflat (embedding vector_cosine_ops) WITH (lists = 100)",
                     "CREATE INDEX IF NOT EXISTS vector_store_content_tsv_idx ON vector_store USING GIN (content_tsv)",
                     "CREATE INDEX IF NOT EXISTS vector_store_status_idx ON vector_store ((metadata->>'status'))",
@@ -42,7 +44,9 @@ public class VectorIndexInitializer {
         } else {
             log.warn("skip ANN index creation because embedding dimensions {} > 2000 (pgvector ANN limit)", embeddingDimensions);
             statements = List.of(
-                    "ALTER TABLE vector_store ADD COLUMN IF NOT EXISTS content_tsv tsvector GENERATED ALWAYS AS (to_tsvector('simple', coalesce(content, ''))) STORED",
+                    "DROP INDEX IF EXISTS vector_store_content_tsv_idx",
+                    "ALTER TABLE vector_store DROP COLUMN IF EXISTS content_tsv",
+                    "ALTER TABLE vector_store ADD COLUMN content_tsv tsvector GENERATED ALWAYS AS (to_tsvector('simple', coalesce(metadata->>'lexical_content', content, ''))) STORED",
                     "CREATE INDEX IF NOT EXISTS vector_store_content_tsv_idx ON vector_store USING GIN (content_tsv)",
                     "CREATE INDEX IF NOT EXISTS vector_store_status_idx ON vector_store ((metadata->>'status'))",
                     "CREATE INDEX IF NOT EXISTS vector_store_source_idx ON vector_store ((metadata->>'source'))",

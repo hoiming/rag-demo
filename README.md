@@ -98,6 +98,17 @@
   - `RAG_VECTOR_WEIGHT`
   - `RAG_TS_CONFIG`（默认 `simple`）
 
+### 中文分词（Xunsearch/SCWS）
+
+- 默认关闭：`RAG_TOKENIZER_MODE=none`
+- 开启后会在写入文档时额外生成 `metadata.lexical_content`，BM25 查询也会先对 query 做同样分词：
+  - `RAG_TOKENIZER_MODE=xunsearch`
+  - `RAG_TOKENIZER_COMMAND=scws`
+  - `RAG_TOKENIZER_ARGS="-i {input} -r 2"`
+- 应用启动时会重建 `content_tsv` 列为：
+  - `to_tsvector('simple', coalesce(metadata->>'lexical_content', content, ''))`
+- 已入库的旧数据不会自动补全 `lexical_content`。如需最佳中文检索效果，请重新导入文档。
+
 ## LLM 弹性策略
 
 - LLM 调用统一启用：超时 + 重试 + 熔断。

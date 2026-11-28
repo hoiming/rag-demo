@@ -24,6 +24,7 @@ public class HybridRetrievalService {
     private final double bm25Weight;
     private final double vectorWeight;
     private final String tsConfig;
+    private final ChineseTokenizerService chineseTokenizerService;
 
     public HybridRetrievalService(
             VectorStore vectorStore,
@@ -34,7 +35,8 @@ public class HybridRetrievalService {
             @Value("${app.retrieval.rrf-k:60}") int rrfK,
             @Value("${app.retrieval.bm25-weight:1.0}") double bm25Weight,
             @Value("${app.retrieval.vector-weight:1.0}") double vectorWeight,
-            @Value("${app.retrieval.ts-config:simple}") String tsConfig
+            @Value("${app.retrieval.ts-config:simple}") String tsConfig,
+            ChineseTokenizerService chineseTokenizerService
     ) {
         this.vectorStore = vectorStore;
         this.jdbcTemplate = jdbcTemplate;
@@ -45,6 +47,7 @@ public class HybridRetrievalService {
         this.bm25Weight = bm25Weight;
         this.vectorWeight = vectorWeight;
         this.tsConfig = tsConfig == null || tsConfig.isBlank() ? "simple" : tsConfig;
+        this.chineseTokenizerService = chineseTokenizerService;
     }
 
     public RetrievalBundle retrieve(String question, double threshold, int requestedTopK) {
@@ -71,6 +74,7 @@ public class HybridRetrievalService {
     }
 
     private List<Document> retrieveBm25(String question, int topN) {
+        String lexicalQuery = chineseTokenizerService.tokenize(question);
         String sql = """
                 SELECT id::text AS id, content
                 FROM vector_store
@@ -86,7 +90,7 @@ public class HybridRetrievalService {
                         rs.getString("content"),
                         Map.of("source", "bm25", "status", "active")
                 ),
-                tsConfig, question, tsConfig, question, topN
+                tsConfig, lexicalQuery, tsConfig, lexicalQuery, topN
         );
     }
 
