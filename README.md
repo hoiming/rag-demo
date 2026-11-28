@@ -4,13 +4,13 @@
 
 ## 技术栈
 
-| 组件 | 选择 | 理由 |
-| :--- | :--- | :--- |
-| 应用框架 | Spring Boot 3.4 + Java 21 | 复用已有 Spring 生态经验 |
-| 生成模型 | DeepSeek API（OpenAI 兼容格式） | 成本低、无需本地 GPU 跑大模型，推理质量有保障 |
+| 组件 | 选择                                  | 理由 |
+| :--- |:--------------------------------------| :--- |
+| 应用框架 | Spring Boot 3.4 + Java 17             | 复用已有 Spring 生态经验 |
+| 生成模型 | DeepSeek API（OpenAI 兼容格式）       | 成本低、无需本地 GPU 跑大模型，推理质量有保障 |
 | Embedding | Ollama + `qwen3-embedding:8b`（本地） | 3090 可流畅运行，4096 维，数据不出本地 |
-| 向量存储 | PostgreSQL 18 + pgvector | 与现有 PostgreSQL 技术栈一致，无需引入额外中间件 |
-| 文档解析 | Apache PDFBox | 轻量，适合技术书籍类文本型 PDF |
+| 向量存储 | PostgreSQL 18 + pgvector              | 与现有 PostgreSQL 技术栈一致，无需引入额外中间件 |
+| 文档解析 | Apache PDFBox                         | 轻量，适合技术书籍类文本型 PDF |
 
 ## 架构
 
@@ -122,3 +122,52 @@
   - `not_found`（404）
   - `llm_unavailable`（503）
   - `internal_error`（500）
+
+## 面试展示：一页结果数据（模板）
+
+| 指标 | 改造前 | 改造后 | 说明 |
+| :--- | :---: | :---: | :--- |
+| Answerable Hit Rate | 3/3 = 100% | 3/3 = 100% | 来自 `RetrievalEvaluationTest` |
+| Unanswerable Pass Rate | 0/2 = 0% | 0/2 = 0% | 当前数据集该项仍弱，建议补样本 |
+| 默认检索模式 | vector | hybrid | 已上线 BM25+Vector+RRF |
+| LLM 弹性策略 | 无 | timeout+retry+circuit breaker | 故障时返回降级文案 |
+| API 规范化 | 混合 String/Map | 统一 `{data:...}` + 统一错误体 | 一致性提升 |
+
+> 注：当前数据集样本量较小（5题），结果用于工程能力验证，不代表线上质量上限。
+
+## 故障演练脚本（3个情景）
+
+### A. LLM 超时/不可用演练
+
+```bash
+# 1) 启动时强制超时很短（模拟超时）
+export RAG_LLM_TIMEOUT_MS=10
+# 重启应用后执行
+curl -u rag_user:change-me -G "http://localhost:18080/rag/ask" \
+  --data-urlencode "question=决策树的原理是什么？"
+```
+
+- 预期：返回“当前模型服务繁忙，请稍后重试。”或 `llm_unavailable`。
+- 证据日志关键字：`llm call failed` / `llm circuit opened`。
+
+### B. 检索链路异常演练（DB 断开）
+
+```bash
+# 停 PostgreSQL（示意）
+# systemctl stop postgresql
+curl -u rag_user:change-me -G "http://localhost:18080/rag/ask" \
+  --data-urlencode "question=卷积层学习到的是什么？"
+```
+
+- 预期：统一错误体（`internal_error`），服务不崩。
+- 证据日志关键字：`unexpected server error path=/rag/ask` + stacktrace。
+
+### C. 回答截断恢复演练（跨段问题）
+
+```bash
+curl -u rag_user:change-me -G "http://localhost:18080/rag/ask" \
+  --data-urlencode "question=决策树的原理是什么？"
+```
+
+- 预期：当首次回答有截断风险时，触发 retry 检索路径。
+- 证据日志关键字：`rag.ask observed ...`、`rag.ask retry ...`。
